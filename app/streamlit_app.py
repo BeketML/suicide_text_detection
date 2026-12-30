@@ -1,59 +1,44 @@
+"""Streamlit front end. It sends the text to the API, so start `uvicorn src.api:app` first."""
+
 import os
 
 import requests
 import streamlit as st
 
-"""
-Streamlit front-end for the suicide risk classification model.
-
-This app sends the input text to the FastAPI backend (`inference.py`)
-running at `http://localhost:8000/predict` by default and displays
-the predicted label and confidence.
-
-Before running this app, make sure to start the FastAPI server:
-    uvicorn inference:app --host 0.0.0.0 --port 8000 --reload
-"""
-
-# URL of the FastAPI prediction endpoint
 API_URL = os.getenv("SUICIDE_API_URL", "http://localhost:8000/predict")
+MAX_TEXT_LENGTH = 10_000  # the same limit as in src/api.py
 
-st.set_page_config(page_title="Suicide Risk Classifier", layout="centered")
+st.set_page_config(page_title="Suicidal Ideation Text Classifier", layout="centered")
 
-st.title("Suicide Risk Text Classifier")
-st.write(
-    "Enter a text in Russian or English. The model will predict whether the text "
-    "contains suicide-related content."
+st.title("Suicidal Ideation Text Classifier")
+st.warning(
+    "**Research demo. This is not a medical or crisis tool.** The result can be wrong and says nothing about the "
+    "safety of a person. If you or someone else may be in danger, contact your local emergency services. "
+    "Free support lines by country: [findahelpline.com](https://findahelpline.com)."
 )
+st.write("Enter a text in Russian or English. The model predicts whether it looks like posts about suicidal thoughts.")
 
-user_input = st.text_area("Input text", height=200, placeholder="Type or paste text here...")
+text = st.text_area("Input text", height=200, max_chars=MAX_TEXT_LENGTH, placeholder="Type or paste a text")
 
 if st.button("Run prediction"):
-    if not user_input.strip():
-        st.warning("Please enter some text before running the prediction.")
+    if not text.strip():
+        st.warning("Enter a text first.")
+        st.stop()
+
+    try:
+        with st.spinner("Running the model"):
+            response = requests.post(API_URL, json={"text": text}, timeout=60)
+    except requests.RequestException:
+        st.error(f"The API does not answer at {API_URL}. Start it with `uvicorn src.api:app`.")
+        st.stop()
+
+    if response.status_code == 422:
+        st.warning("The text cannot be classified. It must contain words, not only links, mentions or numbers.")
+    elif not response.ok:
+        st.error(f"The API returned status {response.status_code}.")
     else:
-        with st.spinner("Running inference..."):
-            try:
-                response = requests.post(
-                    API_URL,
-                    json={"text": user_input},
-                    timeout=60,
-                )
-                if response.status_code != 200:
-                    st.error(f"Request failed with status code {response.status_code}: {response.text}")
-                else:
-                    data = response.json()
-                    label = data.get("label")
-                    confidence = data.get("confidence")
-                    device = data.get("device", "unknown")
-
-                    st.subheader("Prediction")
-                    st.write(f"**Predicted label:** {label}")
-                    st.write(f"**Confidence:** {confidence:.4f}")
-                    st.write(f"**Device:** {device}")
-
-                    with st.expander("Raw response"):
-                        st.json(data)
-            except Exception as e:
-                st.error(f"Error while calling the API: {e}")
-
-
+        result = response.json()
+        st.subheader("Prediction")
+        st.write(f"**Predicted label:** {result['label']}")
+        st.write(f"**Model score:** {result['confidence']:.4f}")
+        st.caption("The score is not calibrated. It is not the probability that a person is at risk.")
