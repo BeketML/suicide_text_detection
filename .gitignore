@@ -1,5 +1,25 @@
-*
-!.gitignore
-!README.md
-!suicide_final_project/
-!suicide_final_project/**
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+.ipynb_checkpoints/
+
+# Datasets contain posts by real people: never commit them
+data/
+*.csv
+*.parquet
+
+# Model weights and training output
+results/
+*.safetensors
+
+# Language detection toolkit, cloned by hand for notebook 01
+notebooks/helpers/
+
+.env
+.DS_Store
+.idea/
+.vscode/
