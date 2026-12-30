@@ -1,25 +1,32 @@
-from huggingface_hub import HfApi, create_repo, upload_folder
+"""Upload a trained model folder to the Hugging Face Hub. Log in first with `hf auth login`."""
+
+import argparse
 from pathlib import Path
 
+from huggingface_hub import HfApi
 
-api = HfApi()
 
-# 1) Укажи свой ник и имя репозитория для модели
-#    Пример: "nurbergen/xlm-roberta-suicide-detector"
-model_repo_id = "BeketML/suicide-detection-text"
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--repo-id", required=True, help="for example your-name/suicide-detection-text")
+    parser.add_argument("--model-dir", type=Path, default=Path("results"))
+    parser.add_argument("--public", action="store_true", help="create the repository as public (default: private)")
+    args = parser.parse_args()
 
-# 2) Создаём репозиторий (если ещё не создан)
-create_repo(repo_id=model_repo_id, repo_type="model", exist_ok=True)
+    if not (args.model_dir / "config.json").is_file():
+        parser.error(f"{args.model_dir} does not contain a trained model")
 
-# Compute paths relative to this script file
-here = Path(__file__).resolve().parent
-model_dir = (here / ".." / ".." / "results").resolve()  # adjust depth if needed
+    api = HfApi()
+    api.create_repo(repo_id=args.repo_id, repo_type="model", private=not args.public, exist_ok=True)
+    # Checkpoints hold optimizer states of several GB, and nobody needs them for inference.
+    api.upload_folder(
+        folder_path=args.model_dir,
+        repo_id=args.repo_id,
+        repo_type="model",
+        ignore_patterns=["checkpoint-*", "logs/*", "training_args.bin"],
+    )
+    print(f"Uploaded {args.model_dir} to https://huggingface.co/{args.repo_id}")
 
-print("Model dir:", model_dir)
-print("Exists:", model_dir.is_dir())
 
-api.upload_folder(
-    folder_path=str(model_dir),
-    repo_id=model_repo_id,
-    repo_type="model",
-)
+if __name__ == "__main__":
+    main()
