@@ -1,0 +1,10 @@
+-r requirements.txt
+
+# src/train.py is tested too, but the notebook packages are not needed
+accelerate==1.12.0
+pandas==2.3.3
+scikit-learn==1.8.0
+
+httpx==0.28.1
+pytest==9.0.2
+ruff==0.14.12
